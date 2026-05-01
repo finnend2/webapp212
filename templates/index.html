@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FaceCheck CL — Búsqueda Facial</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080c10;
+    --bg2: #0d1117;
+    --bg3: #161b22;
+    --border: rgba(255,255,255,0.07);
+    --border-hot: rgba(0,255,136,0.3);
+    --accent: #00ff88;
+    --accent2: #00cfff;
+    --danger: #ff4444;
+    --warn: #ffb800;
+    --text: #e6edf3;
+    --muted: #7d8590;
+    --card: #0d1117;
+    --glow: 0 0 40px rgba(0,255,136,0.15);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,255,136,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,255,136,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Radial glow center */
+  body::after {
+    content: '';
+    position: fixed;
+    top: -20%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 800px;
+    height: 600px;
+    background: radial-gradient(ellipse, rgba(0,255,136,0.06) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container { max-width: 980px; margin: 0 auto; padding: 0 24px; position: relative; z-index: 1; }
+
+  /* ─── NAV ─── */
+  nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 1.4rem;
+    letter-spacing: -0.5px;
+  }
+  .logo span { color: var(--accent); }
+  .logo sub {
+    font-size: 0.6rem;
+    color: var(--muted);
+    font-weight: 400;
+    vertical-align: baseline;
+    margin-left: 2px;
+  }
+  .nav-links { display: flex; gap: 20px; align-items: center; }
+  .nav-links a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 0.75rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    transition: color 0.2s;
+  }
+  .nav-links a:hover { color: var(--accent); }
+  .nav-badge {
+    background: rgba(0,255,136,0.1);
+    border: 1px solid rgba(0,255,136,0.3);
+    color: var(--accent);
+    font-size: 0.65rem;
+    padding: 3px 8px;
+    border-radius: 20px;
+    letter-spacing: 1px;
+  }
+  #engineBadge { font-size:0.65rem; color: var(--muted); }
+
+  /* ─── HERO ─── */
+  .hero {
+    text-align: center;
+    padding: 80px 0 60px;
+  }
+  .hero-tag {
+    display: inline-block;
+    font-size: 0.65rem;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent);
+    border: 1px solid rgba(0,255,136,0.25);
+    padding: 5px 14px;
+    border-radius: 20px;
+    margin-bottom: 28px;
+    background: rgba(0,255,136,0.05);
+  }
+  .hero h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(2.4rem, 6vw, 4rem);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -2px;
+    margin-bottom: 20px;
+  }
+  .hero h1 em { color: var(--accent); font-style: normal; }
+  .hero p {
+    color: var(--muted);
+    font-size: 0.9rem;
+    max-width: 480px;
+    margin: 0 auto 40px;
+    line-height: 1.7;
+  }
+
+  /* ─── UPLOAD ZONE ─── */
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: 16px;
+    padding: 60px 40px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s;
+    position: relative;
+    background: rgba(13,17,23,0.6);
+    backdrop-filter: blur(10px);
+  }
+  .upload-zone:hover,
+  .upload-zone.dragover {
+    border-color: var(--accent);
+    background: rgba(0,255,136,0.03);
+    box-shadow: var(--glow);
+  }
+  .upload-zone input { display: none; }
+
+  .upload-icon {
+    width: 72px; height: 72px;
+    margin: 0 auto 20px;
+    border-radius: 50%;
+    background: rgba(0,255,136,0.08);
+    border: 1px solid rgba(0,255,136,0.2);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 2rem;
+  }
+  .upload-zone h3 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 1.2rem;
+    margin-bottom: 8px;
+  }
+  .upload-zone p { color: var(--muted); font-size: 0.8rem; }
+
+  /* Preview inside upload zone */
+  #previewContainer { display: none; }
+  #previewImg {
+    width: 200px;
+    height: 200px;
+    object-fit: cover;
+    border-radius: 12px;
+    border: 2px solid var(--accent);
+    margin-bottom: 20px;
+    box-shadow: 0 0 30px rgba(0,255,136,0.2);
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 28px;
+    border-radius: 8px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.8rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.5px;
+    border: none;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #000;
+    font-weight: 700;
+  }
+  .btn-primary:hover { background: #00e077; transform: translateY(-1px); box-shadow: 0 8px 25px rgba(0,255,136,0.3); }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+  .btn-ghost {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+
+  .search-actions {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    margin-top: 20px;
+    flex-wrap: wrap;
+  }
+
+  /* ─── PROGRESS ─── */
+  #progressSection { display: none; margin-top: 40px; }
+  .progress-bar {
+    height: 2px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-bottom: 12px;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 2px;
+    width: 0%;
+    transition: width 0.3s;
+    animation: pulse-bar 1.5s ease-in-out infinite;
+  }
+  @keyframes pulse-bar {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
+  }
+  .progress-text { text-align: center; font-size: 0.75rem; color: var(--muted); }
+
+  /* ─── RESULTS ─── */
+  #resultsSection { display: none; margin-top: 60px; }
+  .results-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .results-header h2 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 1.3rem;
+  }
+  .results-header h2 span { color: var(--accent); }
+  .results-meta { font-size: 0.72rem; color: var(--muted); }
+
+  /* Query image display */
+  .query-display {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 32px;
+  }
+  .query-display img {
+    width: 80px; height: 80px;
+    object-fit: cover;
+    border-radius: 50%;
+    border: 2px solid var(--accent);
+    box-shadow: 0 0 20px rgba(0,255,136,0.2);
+  }
+  .query-info { flex: 1; }
+  .query-info p { font-size: 0.75rem; color: var(--muted); margin-bottom: 4px; }
+  .query-info h4 { font-family: 'Syne', sans-serif; font-weight: 600; }
+  .scan-line {
+    font-size: 0.7rem;
+    color: var(--accent);
+    animation: blink 1.5s step-end infinite;
+  }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+  /* Match cards */
+  .matches-grid { display: flex; flex-direction: column; gap: 12px; }
+
+  .match-card {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    transition: all 0.2s;
+    animation: slideIn 0.4s ease both;
+  }
+  .match-card:hover {
+    border-color: var(--border-hot);
+    box-shadow: 0 0 20px rgba(0,255,136,0.08);
+    transform: translateX(4px);
+  }
+  @keyframes slideIn {
+    from { opacity:0; transform: translateX(-20px); }
+    to { opacity:1; transform: translateX(0); }
+  }
+
+  .match-rank {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 1.8rem;
+    color: var(--border);
+    min-width: 40px;
+    text-align: center;
+  }
+  .match-card:first-child .match-rank { color: var(--accent); }
+
+  .match-photo {
+    width: 60px; height: 60px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid var(--border);
+    background: var(--bg2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+  .match-photo img { width:100%; height:100%; object-fit:cover; }
+
+  .match-info { flex: 1; min-width: 0; }
+  .match-name {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 1rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .match-rut {
+    font-size: 0.72rem;
+    color: var(--muted);
+    margin-top: 3px;
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 0.5px;
+  }
+
+  .match-category {
+    font-size: 0.6rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    padding: 3px 8px;
+    border-radius: 20px;
+    margin-top: 6px;
+    display: inline-block;
+  }
+  .cat-general { background: rgba(125,133,144,0.15); color: var(--muted); border: 1px solid var(--border); }
+  .cat-vip { background: rgba(255,184,0,0.1); color: var(--warn); border: 1px solid rgba(255,184,0,0.3); }
+  .cat-restringido { background: rgba(255,68,68,0.1); color: var(--danger); border: 1px solid rgba(255,68,68,0.3); }
+
+  .match-score { text-align: right; flex-shrink: 0; }
+  .score-value {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 1.6rem;
+    line-height: 1;
+  }
+  .score-high { color: var(--accent); }
+  .score-med { color: var(--accent2); }
+  .score-low { color: var(--muted); }
+  .score-label { font-size: 0.65rem; color: var(--muted); letter-spacing: 1px; }
+  .score-bar {
+    width: 80px;
+    height: 3px;
+    background: var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+    margin-top: 6px;
+  }
+  .score-bar-fill { height: 100%; border-radius: 3px; }
+
+  /* No results */
+  .no-results {
+    text-align: center;
+    padding: 60px 0;
+    color: var(--muted);
+  }
+  .no-results .icon { font-size: 3rem; margin-bottom: 16px; }
+  .no-results h3 { font-family: 'Syne', sans-serif; color: var(--text); margin-bottom: 8px; }
+
+  /* ─── STATS BAR ─── */
+  .stats-bar {
+    display: flex;
+    gap: 2px;
+    margin-top: 80px;
+    margin-bottom: 40px;
+  }
+  .stat-item {
+    flex: 1;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    padding: 20px;
+    border-radius: 4px;
+    text-align: center;
+  }
+  .stat-item:first-child { border-radius: 8px 4px 4px 8px; }
+  .stat-item:last-child { border-radius: 4px 8px 8px 4px; }
+  .stat-num {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.6rem;
+    font-weight: 800;
+    color: var(--accent);
+  }
+  .stat-label { font-size: 0.65rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-top: 4px; }
+
+  /* ─── FOOTER ─── */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 30px 0;
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.7rem;
+    margin-top: 80px;
+    letter-spacing: 0.5px;
+  }
+  footer a { color: var(--accent); text-decoration: none; }
+
+  /* Scanlines effect */
+  .scanlines {
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.04) 2px,
+      rgba(0,0,0,0.04) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  @media (max-width: 600px) {
+    .match-card { padding: 14px; gap: 12px; }
+    .match-rank { font-size: 1.2rem; min-width: 28px; }
+    .score-bar { width: 50px; }
+    .stats-bar { flex-wrap: wrap; }
+    .hero h1 { letter-spacing: -1px; }
+  }
+</style>
+</head>
+<body>
+<div class="scanlines"></div>
+
+<div class="container">
+  <nav>
+    <div class="logo">Face<span>Check</span><sub>CL</sub></div>
+    <div class="nav-links">
+      <span id="engineBadge">cargando...</span>
+      <span class="nav-badge">🔒 LOCAL</span>
+      <a href="/admin">Admin</a>
+    </div>
+  </nav>
+
+  <section class="hero">
+    <div class="hero-tag">⚡ Reconocimiento Facial · Chile</div>
+    <h1>Busca un rostro.<br>Encuentra <em>la identidad</em>.</h1>
+    <p>Sube una foto y el sistema buscará coincidencias en la base de datos de personas registradas — con RUT, nombre y categoría.</p>
+
+    <div class="upload-zone" id="dropZone">
+      <input type="file" id="fileInput" accept="image/*">
+
+      <div id="defaultContent">
+        <div class="upload-icon">📸</div>
+        <h3>Arrastra una imagen aquí</h3>
+        <p>o haz click para seleccionar · JPG, PNG, WEBP · max 16MB</p>
+      </div>
+
+      <div id="previewContainer">
+        <img id="previewImg" src="" alt="Preview">
+        <div>
+          <p style="color:var(--muted);font-size:0.75rem;margin-bottom:12px" id="previewName"></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="search-actions">
+      <button class="btn btn-primary" id="searchBtn" disabled onclick="runSearch()">
+        🔍 Buscar Coincidencias
+      </button>
+      <button class="btn btn-ghost" onclick="resetSearch()">✕ Limpiar</button>
+    </div>
+  </section>
+
+  <div id="progressSection">
+    <div class="progress-bar">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+    <p class="progress-text" id="progressText">Analizando imagen...</p>
+  </div>
+
+  <div id="resultsSection">
+    <div class="results-header">
+      <h2>Resultados <span id="matchCount">0</span></h2>
+      <div class="results-meta" id="resultsMeta"></div>
+    </div>
+    <div class="query-display" id="queryDisplay">
+      <img id="queryImg" src="" alt="Consulta">
+      <div class="query-info">
+        <p>IMAGEN DE BÚSQUEDA</p>
+        <h4>Analizando rostro detectado</h4>
+        <div class="scan-line">▋ SCANNING DATABASE...</div>
+      </div>
+    </div>
+    <div class="matches-grid" id="matchesGrid"></div>
+  </div>
+
+  <div class="stats-bar" id="statsBar">
+    <div class="stat-item">
+      <div class="stat-num" id="statPersonas">—</div>
+      <div class="stat-label">Personas Registradas</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num" id="statEncoded">—</div>
+      <div class="stat-label">Con Encoding Facial</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num" id="statSearches">—</div>
+      <div class="stat-label">Búsquedas Realizadas</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num" id="statEngine">—</div>
+      <div class="stat-label">Motor</div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  FaceCheck CL &mdash; Sistema de identificación facial local &middot;
+  Datos procesados localmente sin envío a terceros &middot;
+  <a href="/admin">Panel de administración</a>
+</footer>
+
+<script>
+let selectedFile = null;
+
+// ─── Drag & Drop ───────────────────────────────────────────────────────────
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('dragover');
+  if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', e => { if (e.target.files[0]) handleFile(e.target.files[0]); });
+
+function handleFile(file) {
+  selectedFile = file;
+  const reader = new FileReader();
+  reader.onload = e => {
+    document.getElementById('previewImg').src = e.target.result;
+    document.getElementById('previewName').textContent = file.name + ' · ' + (file.size/1024).toFixed(0) + ' KB';
+    document.getElementById('defaultContent').style.display = 'none';
+    document.getElementById('previewContainer').style.display = 'block';
+    document.getElementById('searchBtn').disabled = false;
+  };
+  reader.readAsDataURL(file);
+}
+
+function resetSearch() {
+  selectedFile = null;
+  fileInput.value = '';
+  document.getElementById('defaultContent').style.display = 'block';
+  document.getElementById('previewContainer').style.display = 'none';
+  document.getElementById('searchBtn').disabled = true;
+  document.getElementById('resultsSection').style.display = 'none';
+  document.getElementById('progressSection').style.display = 'none';
+}
+
+// ─── Search ────────────────────────────────────────────────────────────────
+async function runSearch() {
+  if (!selectedFile) return;
+
+  const btn = document.getElementById('searchBtn');
+  btn.disabled = true;
+  document.getElementById('progressSection').style.display = 'block';
+  document.getElementById('resultsSection').style.display = 'none';
+
+  animateProgress();
+
+  const formData = new FormData();
+  formData.append('image', selectedFile);
+
+  try {
+    const res = await fetch('/api/search', { method: 'POST', body: formData });
+    const data = await res.json();
+
+    if (data.error) { alert('Error: ' + data.error); return; }
+
+    document.getElementById('progressSection').style.display = 'none';
+    renderResults(data);
+  } catch (err) {
+    alert('Error de conexión: ' + err.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function animateProgress() {
+  const fill = document.getElementById('progressFill');
+  const text = document.getElementById('progressText');
+  const steps = ['Cargando imagen...', 'Detectando rostros...', 'Calculando encodings...', 'Buscando en base de datos...', 'Calculando similitudes...'];
+  let i = 0;
+  fill.style.width = '0%';
+  const interval = setInterval(() => {
+    i++;
+    fill.style.width = (i * 18) + '%';
+    if (i < steps.length) text.textContent = steps[i];
+    if (i >= steps.length) clearInterval(interval);
+  }, 400);
+}
+
+function renderResults(data) {
+  document.getElementById('resultsSection').style.display = 'block';
+  document.getElementById('queryImg').src = data.query_image;
+  document.getElementById('matchCount').textContent = data.total;
+  document.getElementById('resultsMeta').textContent =
+    `Motor: ${data.engine} · ${new Date().toLocaleTimeString('es-CL')}`;
+
+  const grid = document.getElementById('matchesGrid');
+  grid.innerHTML = '';
+
+  if (data.matches.length === 0) {
+    grid.innerHTML = `
+      <div class="no-results">
+        <div class="icon">🔍</div>
+        <h3>Sin coincidencias</h3>
+        <p>No se encontraron personas similares en la base de datos</p>
+      </div>`;
+    return;
+  }
+
+  data.matches.forEach((m, idx) => {
+    const sim = m.similarity;
+    const scoreClass = sim >= 85 ? 'score-high' : sim >= 65 ? 'score-med' : 'score-low';
+    const barColor = sim >= 85 ? '#00ff88' : sim >= 65 ? '#00cfff' : '#7d8590';
+    const catClass = 'cat-' + (m.categoria || 'general');
+    const catLabel = { general: '● General', vip: '★ VIP', restringido: '⚠ Restringido' }[m.categoria] || m.categoria;
+
+    const photoHtml = m.foto_path
+      ? `<img src="/uploads/${m.foto_path}" alt="${m.nombre}">`
+      : `👤`;
+
+    const card = document.createElement('div');
+    card.className = 'match-card';
+    card.style.animationDelay = (idx * 0.08) + 's';
+    card.innerHTML = `
+      <div class="match-rank">${String(idx+1).padStart(2,'0')}</div>
+      <div class="match-photo">${photoHtml}</div>
+      <div class="match-info">
+        <div class="match-name">${m.nombre} ${m.apellido}</div>
+        <div class="match-rut">${m.rut}</div>
+        <span class="match-category ${catClass}">${catLabel}</span>
+      </div>
+      <div class="match-score">
+        <div class="score-value ${scoreClass}">${sim.toFixed(1)}<span style="font-size:1rem">%</span></div>
+        <div class="score-label">SIMILITUD</div>
+        <div class="score-bar">
+          <div class="score-bar-fill" style="width:${sim}%;background:${barColor}"></div>
+        </div>
+      </div>`;
+    grid.appendChild(card);
+  });
+
+  document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth' });
+}
+
+// ─── Stats ─────────────────────────────────────────────────────────────────
+async function loadStats() {
+  try {
+    const res = await fetch('/api/stats');
+    const d = await res.json();
+    document.getElementById('statPersonas').textContent = d.total_personas;
+    document.getElementById('statEncoded').textContent = d.con_encoding;
+    document.getElementById('statSearches').textContent = d.busquedas_realizadas;
+    document.getElementById('statEngine').textContent = d.engine === 'face_recognition' ? 'FR ✓' : 'DEMO';
+    document.getElementById('engineBadge').textContent = 'engine: ' + d.engine;
+  } catch (e) { console.error(e); }
+}
+
+loadStats();
+</script>
+</body>
+</html>
